@@ -25,5 +25,12 @@ classes: [apple, pear]
 #   x_overlap: 0.5              # yatay örtüşme / dar kutunun genişliği en az bu kadar
 #   gap: 0.2                    # dikey boşluk en fazla negatif kutu yüksekliğinin bu katı
 
+# İsteğe bağlı filtreler:
+# label_map'te ifade -> null: modele sorulur ama döndürülmez (tuzak ifade, ör. "shoe: null").
+# ignore_overlap: 0.5           # tuzak kutusuyla IoU bundan büyük sınıf kutusu da atılır
+# max_box_area: 0.02            # görüntü alanının bu oranından büyük kutular atılır
+# roi: [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]   # yalnız merkezi bu çokgende olan kutular kalır (0-1)
+#                               # birden çok alan: roi: [[[x,y],...], [[x,y],...]]
+
 # İsteğe bağlı: istem kalıbı; {phrases} yerine label_map ifadeleri ". " ile birleşip girer.
 # prompt_template: "Locate all the instances that match the following description: {phrases}."

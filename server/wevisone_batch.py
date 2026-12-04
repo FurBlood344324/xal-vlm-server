@@ -100,7 +100,7 @@ class WeVisOneBatchModel(BaseModel):
         res = []
         for im, o in zip(imgs, outs):
             w, h = im.size
-            boxes, _ = postprocess(parse_boxes(o.outputs[0].text, w, h), prof)
+            boxes, _ = postprocess(parse_boxes(o.outputs[0].text, w, h), prof, w, h)
             res.append([Shape(label=lab, shape_type="rectangle",
                               points=[[x1, y1], [x2, y1], [x2, y2], [x1, y2]]).model_dump()
                         for lab, (x1, y1, x2, y2) in boxes])

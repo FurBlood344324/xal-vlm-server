@@ -81,3 +81,34 @@ def test_adjacent_respects_gap():
 def test_validate_rejects_adjacent_class_without_conflict():
     with pytest.raises(AssertionError, match="conflicts entry"):
         validate_profile("t", dict(P, conflict_adjacent={"classes": ["apple"]}))
+
+
+def test_null_phrase_is_decoy_and_ignore_overlap_drops_covered_class_box():
+    p = {"label_map": {"hand": "hand", "shoe": None}, "classes": ["hand"], "ignore_overlap": 0.5}
+    validate_profile("t", p)
+    boxes = [("hand", [0, 0, 10, 10]), ("shoe", [0, 0, 10, 12]), ("hand", [50, 50, 60, 60])]
+    kept, dropped = postprocess(boxes, p)
+    assert kept == [("hand", [50, 50, 60, 60])] and dropped == 1
+    assert postprocess(boxes, dict(p, ignore_overlap=None))[0] == [("hand", [0, 0, 10, 10]), ("hand", [50, 50, 60, 60])]
+
+
+def test_roi_keeps_centre_inside_and_max_box_area():
+    p = {"label_map": {"hand": "hand"}, "classes": ["hand"], "roi": [[0, 0], [0.5, 0], [0.5, 1], [0, 1]]}
+    boxes = [("hand", [10, 10, 20, 20]), ("hand", [80, 10, 90, 20])]
+    assert postprocess(boxes, p, 100, 100) == ([("hand", [10, 10, 20, 20])], 1)
+    big = {"label_map": {"hand": "hand"}, "classes": ["hand"], "max_box_area": 0.05}
+    assert postprocess([("hand", [0, 0, 30, 30]), ("hand", [0, 0, 20, 20])], big, 100, 100) == ([("hand", [0, 0, 20, 20])], 1)
+
+
+def test_validate_rejects_bad_roi():
+    with pytest.raises(AssertionError, match="roi"):
+        validate_profile("t", {"label_map": {"h": "h"}, "classes": ["h"], "roi": [[0, 0], [2, 0], [0, 1]]})
+
+
+def test_roi_multiple_polygons():
+    left = [[0, 0], [0.2, 0], [0.2, 1], [0, 1]]
+    right = [[0.8, 0], [1, 0], [1, 1], [0.8, 1]]
+    p = {"label_map": {"hand": "hand"}, "classes": ["hand"], "roi": [left, right]}
+    validate_profile("t", p)
+    boxes = [("hand", [5, 5, 10, 10]), ("hand", [45, 5, 55, 10]), ("hand", [90, 5, 95, 10])]
+    assert postprocess(boxes, p, 100, 100)[1] == 1
