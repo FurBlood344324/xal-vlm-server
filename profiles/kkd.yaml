@@ -27,3 +27,11 @@ conflicts:
   no_gloves: gloves
   no_goggles: goggles
 conflict_ratio: 0.3
+# Aynı nesne kuralı: model baretin hemen altındaki yüzü "head without helmet" diye kutuluyor; iki kutu üst üste
+# değil alt alta durduğu için conflict_ratio yakalamıyor. Negatif kutu pozitifle yatayda >= %50 hizalı ve dikey
+# boşluk <= negatif kutu yüksekliğinin %20'si ise atılır. 112 küme: no_helmet F1 0,805 -> 0,826; kkd_work train
+# (2036): 298 kutu düştü, no_helmet P 0,514 -> 0,598, R 0,674 -> 0,673 (log 0396).
+conflict_adjacent:
+  classes: [no_helmet]
+  x_overlap: 0.5
+  gap: 0.2

@@ -32,6 +32,13 @@ def validate_profile(pid, p):
         assert "{phrases}" in p["prompt_template"], f"{pid}: prompt_template needs {{phrases}}"
     r = p.get("conflict_ratio", 0.3)
     assert 0 < float(r) <= 1, f"{pid}: conflict_ratio must be in (0, 1]"
+    adj = p.get("conflict_adjacent")
+    if adj is not None:
+        assert isinstance(adj, dict), f"{pid}: conflict_adjacent must be a mapping"
+        bad = sorted(set(adj.get("classes") or []) - set(p.get("conflicts") or {}))
+        assert not bad, f"{pid}: conflict_adjacent classes need a conflicts entry: {bad}"
+        assert 0 < float(adj.get("x_overlap", 0.5)) <= 1, f"{pid}: conflict_adjacent.x_overlap must be in (0, 1]"
+        assert float(adj.get("gap", 0.2)) >= 0, f"{pid}: conflict_adjacent.gap must be >= 0"
     return p
 
 
@@ -76,17 +83,32 @@ def covered(a, b, ratio):
     return i / max(1e-6, min(ar(a), ar(b))) > ratio
 
 
+def adjacent(n, q, x_overlap, gap):
+    """n and q are stacked: horizontal overlap / narrower width >= x_overlap and the vertical
+    gap between them <= gap * height(n) (overlapping vertically counts as a gap < 0)."""
+    w = min(n[2] - n[0], q[2] - q[0])
+    ix = min(n[2], q[2]) - max(n[0], q[0])
+    if w <= 0 or ix / w < x_overlap:
+        return False
+    return max(q[1] - n[3], n[1] - q[3]) <= gap * (n[3] - n[1])
+
+
 def postprocess(boxes, p):
-    """phrase -> class (label_map), keep only classes, drop a negative box that overlaps its positive (conflicts)."""
+    """phrase -> class (label_map), keep only classes, drop a negative box that overlaps its positive (conflicts)
+    or, for conflict_adjacent classes, sits stacked on it (e.g. a face box right under a helmet)."""
     lm = {norm(k): v for k, v in p["label_map"].items()}
     boxes = [(lm.get(norm(lab), lab), b) for lab, b in boxes]
     cls = set(p["classes"])
     boxes = [(lab, b) for lab, b in boxes if lab in cls]
     ratio = float(p.get("conflict_ratio", 0.3))
+    adj = p.get("conflict_adjacent") or {}
+    adj_cls = set(adj.get("classes") or [])
+    xo, gap = float(adj.get("x_overlap", 0.5)), float(adj.get("gap", 0.2))
     drop = set()
     for neg, pos in (p.get("conflicts") or {}).items():
         pos_b = [b for lab, b in boxes if lab == pos]
         for i, (lab, b) in enumerate(boxes):
-            if lab == neg and any(covered(b, q, ratio) for q in pos_b):
+            if lab == neg and any(covered(b, q, ratio) or (neg in adj_cls and adjacent(b, q, xo, gap))
+                                  for q in pos_b):
                 drop.add(i)
     return [x for i, x in enumerate(boxes) if i not in drop], len(drop)

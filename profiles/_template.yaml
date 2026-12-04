@@ -20,6 +20,10 @@ classes: [apple, pear]
 # conflicts:
 #   no_helmet: helmet
 # conflict_ratio: 0.3          # kesişim / küçük kutunun alanı bu orandan büyükse çelişki
+# conflict_adjacent:            # isteğe bağlı: negatif kutu pozitifin hemen altında/üstündeyse de at (aynı nesne)
+#   classes: [no_helmet]        # conflicts'te olan negatif sınıflar
+#   x_overlap: 0.5              # yatay örtüşme / dar kutunun genişliği en az bu kadar
+#   gap: 0.2                    # dikey boşluk en fazla negatif kutu yüksekliğinin bu katı
 
 # İsteğe bağlı: istem kalıbı; {phrases} yerine label_map ifadeleri ". " ile birleşip girer.
 # prompt_template: "Locate all the instances that match the following description: {phrases}."

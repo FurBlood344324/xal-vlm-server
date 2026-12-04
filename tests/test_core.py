@@ -58,3 +58,26 @@ def test_repo_profiles_load_and_template_is_skipped_but_valid(tmp_path):
     validate_profile("_template", yaml.safe_load((ROOT / "profiles/_template.yaml").read_text(encoding="utf-8")))
     (tmp_path / "x.yaml").write_text(yaml.safe_dump(P, sort_keys=False))
     assert load_profiles(tmp_path)["x"]["prompt"].endswith("red apple. apple without stem. stem.")
+
+
+ADJ = dict(P, conflict_adjacent={"classes": ["no_stem"], "x_overlap": 0.5, "gap": 0.2})
+
+
+def test_adjacent_drops_negative_stacked_under_positive_but_keeps_side_by_side():
+    stem = [0, 0, 100, 100]
+    below = [10, 90, 90, 190]       # dikeyde %10 örtüşme: covered (0,3) yakalamaz, adjacent yakalar
+    beside = [120, 90, 200, 190]    # yan kişi: yatay hizasız -> kalır
+    boxes = [("stem", stem), ("apple without stem", below), ("apple without stem", beside)]
+    assert postprocess(boxes, P)[1] == 0
+    kept, dropped = postprocess(boxes, ADJ)
+    assert dropped == 1 and ("no_stem", beside) in kept and ("no_stem", below) not in kept
+
+
+def test_adjacent_respects_gap():
+    boxes = [("stem", [0, 0, 100, 100]), ("apple without stem", [0, 150, 100, 250])]  # 50 px boşluk > 0,2*100
+    assert postprocess(boxes, ADJ)[1] == 0
+
+
+def test_validate_rejects_adjacent_class_without_conflict():
+    with pytest.raises(AssertionError, match="conflicts entry"):
+        validate_profile("t", dict(P, conflict_adjacent={"classes": ["apple"]}))
