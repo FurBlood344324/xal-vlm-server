@@ -46,7 +46,7 @@ açılınca kendisi kalkar. Hazır olduğunu görmek için: `docker logs -f xal-
 gerekmez), anahtar ssh borusundan girer (komut satırına ve geçmişe yazılmaz). `.env` zaten varsa anahtar okunmaz.
 ```bash
 # Windows sunucu (ssh varsayılan kabuğu cmd; yol ev dizinine göre)
-git archive HEAD | ssh <sunucu> "mkdir Desktop\VLM\xal-vlm-server 2>nul & tar -xf - -C Desktop\VLM\xal-vlm-server"
+git archive HEAD | ssh <sunucu> "(if not exist Desktop\VLM\xal-vlm-server mkdir Desktop\VLM\xal-vlm-server) & tar -xf - -C Desktop\VLM\xal-vlm-server"
 cat <anahtar-dosyası> | ssh <sunucu> "powershell -NoProfile -ExecutionPolicy Bypass -File Desktop\VLM\xal-vlm-server\deploy\run.ps1 -ApiKeyStdin -Build"
 
 # Linux sunucu
