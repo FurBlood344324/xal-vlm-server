@@ -12,7 +12,13 @@ MODELS_VOLUME=${MODELS_VOLUME:-vlm-models}   # ağırlıklar: <volume>/WeVisOne-
 PROFILES_DIR=${PROFILES_DIR:-$PWD/profiles}  # konteynerde /opt/xal/profiles; değişiklik yeniden başlatmadan okunur
 ENV_FILE=deploy/.env
 
-[ -f "$ENV_FILE" ] || { echo "eksik: $ENV_FILE (deploy/.env.example'dan kopyala)"; exit 1; }
+if [ ! -f "$ENV_FILE" ]; then
+  # .env yoksa anahtar standart girdiden (ssh borusu) ya da gizli istemden okunur; komut satırına girmez
+  if [ -t 0 ]; then read -rsp "XANYLABELING_API_KEY: " KEY; echo; else read -r KEY; fi
+  [ -n "${KEY// }" ] || { echo "anahtar boş"; exit 1; }
+  (umask 077; printf 'XANYLABELING_API_KEY=%s\n' "$KEY" > "$ENV_FILE"); unset KEY
+  echo "yazıldı: $ENV_FILE"
+fi
 grep -q '^XANYLABELING_API_KEY=.\+' "$ENV_FILE" || { echo "$ENV_FILE: XANYLABELING_API_KEY boş"; exit 1; }
 [ -d "$PROFILES_DIR" ] || { echo "profil klasörü yok: $PROFILES_DIR"; exit 1; }
 

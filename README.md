@@ -29,27 +29,36 @@ docker run --rm -v vlm-models:/models python:3.11-slim bash -c \
    --revision 6b44a45873b4bbc7dca383922504430dc60eca23 --local-dir /models/WeVisOne-VL-4B"
 ```
 
-**Kur ve başlat:**
+**Kur ve başlat (sunucunun kendisinde):** komut, Docker ve GPU'nun olduğu makinede koşar.
 ```bash
-git clone <bu repo> && cd xal-vlm-server
-cp deploy/.env.example deploy/.env      # XANYLABELING_API_KEY doldur (openssl rand -hex 24)
-BUILD=1 deploy/run.sh                   # imajı kurar, konteyneri başlatır (GPU 0, port 8000)
-docker logs -f xal-vlm-server           # "wevisone_batch loaded" görünce hazır
+# Linux
+BUILD=1 deploy/run.sh                   # .env yoksa anahtarı gizli sorar; imajı kurar, başlatır (GPU 0, port 8000)
 ```
-Seçenekler: `GPU=1`, `PORT=8001`, `PROFILES_DIR=/baska/klasor`, `IMAGE=xal-vlm-server:0.2`. Konteyner
-`--restart unless-stopped` ile çalışır; Docker açılınca kendisi kalkar. Güncelleme: `git pull && BUILD=1 deploy/run.sh`.
-
-**Windows (Docker Desktop, PowerShell, elle):** `run.sh` bash ister; Windows'ta aynı adımlar doğrudan:
 ```powershell
-cd $HOME\Desktop\VLM\xal-vlm-server            # repo burada (git clone ya da kopya)
-copy deploy\.env.example deploy\.env; notepad deploy\.env
-docker build -f server\Dockerfile -t xal-vlm-server:0.1 .
-docker rm -f xal-vlm-server
-docker run -d --name xal-vlm-server --restart unless-stopped --gpus all -e CUDA_VISIBLE_DEVICES=0 `
-  -e HF_HUB_OFFLINE=1 -e HF_HOME=/models/hf --env-file deploy\.env `
-  -v vlm-models:/models:ro -v "${PWD}\profiles:/opt/xal/profiles:ro" -p 8000:8000 xal-vlm-server:0.1
-docker logs -f xal-vlm-server
+# Windows (Docker Desktop, PowerShell)
+powershell -ExecutionPolicy Bypass -File deploy\run.ps1 -Build
 ```
+Seçenekler: GPU, port, profil klasörü, imaj adı (`GPU=1 PORT=8001 deploy/run.sh` · `run.ps1 -Gpu 1 -Port 8001
+-ProfilesDir D:\profiller -Image xal-vlm-server:0.2`). Konteyner `--restart unless-stopped` ile çalışır; Docker
+açılınca kendisi kalkar. Hazır olduğunu görmek için: `docker logs -f xal-vlm-server` → `wevisone_batch loaded`.
+
+**ssh ile kurulum (istemci makinesinden, tek seferde):** repo sunucuya arşivle kopyalanır (sunucuda GitHub girişi
+gerekmez), anahtar ssh borusundan girer (komut satırına ve geçmişe yazılmaz). `.env` zaten varsa anahtar okunmaz.
+```bash
+# Windows sunucu (ssh varsayılan kabuğu cmd; yol ev dizinine göre)
+git archive HEAD | ssh <sunucu> "mkdir Desktop\VLM\xal-vlm-server 2>nul & tar -xf - -C Desktop\VLM\xal-vlm-server"
+cat <anahtar-dosyası> | ssh <sunucu> "powershell -NoProfile -ExecutionPolicy Bypass -File Desktop\VLM\xal-vlm-server\deploy\run.ps1 -ApiKeyStdin -Build"
+
+# Linux sunucu
+git archive HEAD | ssh <sunucu> "mkdir -p xal-vlm-server && tar -x -C xal-vlm-server"
+cat <anahtar-dosyası> | ssh <sunucu> "BUILD=1 xal-vlm-server/deploy/run.sh"
+
+# izleme
+ssh <sunucu> "docker logs -f xal-vlm-server"
+```
+Windows'ta ssh oturumunda Docker Desktop'ın kimlik deposu "Belirtilen oturum yok" hatası verebilir (imaj çekerken).
+O durumda boş kimlik yardımcılı ayrı bir docker config'i saran bir `.cmd` yaz ve `-Docker <yol>` ile ver
+(ya da `DOCKER_CMD` ortam değişkeni). Güncelleme: aynı iki satır (yeni arşiv + `-Build`).
 
 **Ağ:** istemci başka makinedeyse sunucuda `PORT` TCP olarak açılmalı (Windows: Güvenlik Duvarı → Gelen kural).
 Mümkünse kuralı yalnız istemci IP'lerine kısıtla.
