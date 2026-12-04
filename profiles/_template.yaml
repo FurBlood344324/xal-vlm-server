@@ -1,0 +1,25 @@
+# Profil şablonu: bir dataset = bir profil dosyası.
+# Kopyala: profiles/<id>.yaml (<id> istemcide görev kimliği olur; '_' ile başlayan dosyalar okunmaz).
+# Sunucu değişikliği kendisi fark eder; yeniden başlatma gerekmez. İstemcide modeli yeniden seç ki görev listesi tazelensin.
+
+# İstemcideki görev menüsünde görünen ad
+name: "Örnek dataset"
+description: "Bir satırlık açıklama"
+
+# Modele sorulan doğal ifade -> yazılacak etiket adı.
+# Sıra istemdeki sıradır. İfadeler etiket adından daha iyi sonuç verebilir; birkaç ifadeyi puanlayarak seç.
+label_map:
+  "red apple": apple
+  "green pear": pear
+
+# Yalnız bu etiketler döner (katı). YOLO'ya çevirirken sıra sınıf indeksidir.
+# label_map'in her hedefi burada olmalı.
+classes: [apple, pear]
+
+# İsteğe bağlı: "yok" sınıfı ile "var" sınıfı örtüşürse "yok" kutusu düşer.
+# conflicts:
+#   no_helmet: helmet
+# conflict_ratio: 0.3          # kesişim / küçük kutunun alanı bu orandan büyükse çelişki
+
+# İsteğe bağlı: istem kalıbı; {phrases} yerine label_map ifadeleri ". " ile birleşip girer.
+# prompt_template: "Locate all the instances that match the following description: {phrases}."

@@ -1,0 +1,60 @@
+"""Offline tests for server/vlm_core.py (no GPU, no server). Run: python -m pytest tests -q"""
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "server"))
+from vlm_core import build_prompt, load_profiles, parse_boxes, postprocess, validate_profile  # noqa: E402
+
+P = {"label_map": {"red apple": "apple", "apple without stem": "no_stem", "stem": "stem"},
+     "classes": ["apple", "no_stem", "stem"], "conflicts": {"no_stem": "stem"}, "conflict_ratio": 0.3}
+
+
+def test_parse_scales_0_1000_grid_to_pixels():
+    out = parse_boxes("<ref>red apple</ref><box><100><200><300><400></box><|im_end|>junk", 1000, 500)
+    assert out == [("red apple", [100.0, 100.0, 300.0, 200.0])]
+
+
+def test_parse_multiple_boxes_and_skips_degenerate_and_points():
+    t = ("<ref>stem</ref><box><0><0><10><10>,<5><5><5><9></box>"
+         "<ref>stem</ref><point><1><1></point>")
+    assert parse_boxes(t, 1000, 1000) == [("stem", [0.0, 0.0, 10.0, 10.0])]
+
+
+def test_postprocess_maps_phrases_case_insensitive_and_keeps_only_classes():
+    boxes = [("Red  Apple", [0, 0, 1, 1]), ("banana", [0, 0, 1, 1])]
+    kept, dropped = postprocess(boxes, P)
+    assert kept == [("apple", [0, 0, 1, 1])] and dropped == 0
+
+
+def test_postprocess_conflict_drops_negative_overlapping_positive():
+    boxes = [("stem", [0, 0, 10, 10]), ("apple without stem", [2, 2, 8, 8]), ("apple without stem", [50, 50, 60, 60])]
+    kept, dropped = postprocess(boxes, P)
+    assert dropped == 1 and kept == [("stem", [0, 0, 10, 10]), ("no_stem", [50, 50, 60, 60])]
+
+
+def test_build_prompt_default_and_custom_template():
+    assert build_prompt(["a", "b"]) == "Locate all the instances that match the following description: a. b."
+    assert build_prompt(["a"], "Find: {phrases}") == "Find: a"
+
+
+@pytest.mark.parametrize("bad, msg", [
+    ({"classes": ["a"]}, "label_map"),
+    ({"label_map": {"x": "b"}, "classes": ["a"]}, "not in classes"),
+    ({"label_map": {"x": "a"}, "classes": ["a"], "conflicts": {"no_a": "a"}}, "unknown class"),
+    ({"label_map": {"x": "a"}, "classes": ["a"], "prompt_template": "no slot"}, "{phrases}"),
+])
+def test_validate_rejects_malformed(bad, msg):
+    with pytest.raises(AssertionError, match=msg):
+        validate_profile("t", bad)
+
+
+def test_repo_profiles_load_and_template_is_skipped_but_valid(tmp_path):
+    profs = load_profiles(ROOT / "profiles")
+    assert profs and all(not k.startswith("_") for k in profs)
+    validate_profile("_template", yaml.safe_load((ROOT / "profiles/_template.yaml").read_text(encoding="utf-8")))
+    (tmp_path / "x.yaml").write_text(yaml.safe_dump(P, sort_keys=False))
+    assert load_profiles(tmp_path)["x"]["prompt"].endswith("red apple. apple without stem. stem.")

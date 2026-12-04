@@ -1,0 +1,29 @@
+# KKD (kişisel koruyucu donanım) profili.
+name: "KKD"
+description: "Baret, yelek, eldiven, gözlük ve kişi"
+label_map:
+  safety helmet: helmet
+  head without helmet: no_helmet
+  safety vest: vest
+  upper body without safety vest: no_vest
+  person: person
+  gloved hand: gloves
+  bare hand without glove: no_gloves
+  safety goggles: goggles
+  eyes without goggles: no_goggles
+classes:
+- helmet
+- no_helmet
+- vest
+- no_vest
+- person
+- gloves
+- no_gloves
+- goggles
+- no_goggles
+conflicts:
+  no_helmet: helmet
+  no_vest: vest
+  no_gloves: gloves
+  no_goggles: goggles
+conflict_ratio: 0.3

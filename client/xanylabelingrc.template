@@ -1,0 +1,6 @@
+# ~/.xanylabelingrc içine (yoksa oluştur) şu blok girer. <...> alanlarını doldur.
+# Windows'ta dosya: %USERPROFILE%\.xanylabelingrc
+remote_server_settings:
+  server_url: http://<SUNUCU_IP>:<PORT>   # örn. http://192.168.1.10:8000
+  api_key: <deploy/.env içindeki XANYLABELING_API_KEY>
+  timeout: 180

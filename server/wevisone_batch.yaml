@@ -1,0 +1,34 @@
+# Genel model ayarları: bütün profiller (datasetler) için ortak. Dataset'e özel her şey profiles/ altında.
+model_id: wevisone_batch
+display_name: "WeVisOne-VL toplu (vLLM)"
+batch_processing_mode: "video"
+
+params:
+  model_path: "/models/WeVisOne-VL-4B"
+  dtype: "bfloat16"
+  gpu_memory_utilization: 0.85
+  max_model_len: 8192
+  min_pixels: 16384
+  max_pixels: 1003520
+  # üretim (WeVisOne sunucu modeliyle aynı; temperature 0 = açgözlü)
+  max_new_tokens: 4096
+  temperature: 0.0
+  top_p: 0.95
+  top_k: 50
+  repetition_penalty: 1.05
+  # toplu koşu
+  chunk: 64            # ilerleme adımı; 24 GB kartta KV ~58-64 eşzamanlı görüntüde doluyor
+  max_sessions: 2
+  # profiller (konteynere volume olarak bağlanır)
+  profiles_dir: "/opt/xal/profiles"
+  default_profile: ""  # boşsa alfabetik ilk profil
+
+widgets:
+  - name: remote_task_select_combobox
+    value: null
+  - name: edit_text
+    value: null
+  - name: button_send
+    value: null
+  - name: toggle_preserve_existing_annotations
+    value: false

@@ -1,0 +1,17 @@
+# sırlar
+deploy/.env
+*.apikey
+.apikey
+# veri / çıktı / ağırlık hiçbir zaman
+*.jpg
+*.jpeg
+*.png
+*.json
+*.safetensors
+*.pt
+models/
+out/
+runs/
+__pycache__/
+.pytest_cache/
+*.py.yama
