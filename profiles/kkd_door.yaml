@@ -1,0 +1,27 @@
+# Acil cikis kapisi ve garaj kapisi (2 asamali tek-kare: tam cerceve tespiti + yatay/dikey parca birlestirme + 6 oy simetrik TTA).
+name: "KKD Door"
+description: "Acil cikis kapisi ve garaj kapisi: open_door / closed_door (2-stage symmetric TTA)"
+label_map:
+  open doorway: door
+  closed door: door
+  garage door: door
+classes:
+- open_door
+- closed_door
+min_box_area: 0.005
+max_box_area: 0.42
+max_aspect_ratio: 2.2
+dedup_iou: 0.35
+dedup_contain: 0.55
+merge_adjacent_x: 0.15
+merge_adjacent_y: 0.15
+classify:
+  source_class: door
+  pads: [0.02, 0.10, 0.20]
+  prompts:
+    - "Is this door closed or open? Answer with one word: closed or open."
+    - "Is this door open or closed? Answer with one word: open or closed."
+  map:
+    open: open_door
+    closed: closed_door
+  default: closed_door
