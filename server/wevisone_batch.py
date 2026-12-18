@@ -9,6 +9,7 @@ Client flow (X-AnyLabeling video batch mode, with client/patch_client_autosessio
          -> /v1/video/propagate/stream -> propagate_stream: chunks through vLLM, progress per chunk, all results at the end.
 The text in the prompt box is ignored; the prompt comes from the profile.
 """
+from collections import Counter
 import threading
 import time
 import uuid
@@ -18,7 +19,7 @@ from loguru import logger
 from PIL import Image
 
 from . import BaseModel
-from .vlm_core import SYSTEM_PROMPT, load_profiles, parse_boxes, postprocess
+from .vlm_core import SYSTEM_PROMPT, load_profiles, parse_boxes, parse_classify, postprocess, smooth_sequence
 from app.core.registry import register_model
 from app.schemas.shape import Shape
 
@@ -46,6 +47,7 @@ class WeVisOneBatchModel(BaseModel):
                                  top_p=p.get("top_p", 0.95), top_k=p.get("top_k", 50),
                                  repetition_penalty=p.get("repetition_penalty", 1.05), skip_special_tokens=False,
                                  stop=["<|im_end|>"])
+        self.sp_cls = SamplingParams(temperature=0.0, max_tokens=16, skip_special_tokens=True, stop=["<|im_end|>"])
         self.lock = threading.Lock()  # LLM is not thread-safe
         self.sessions = {}
         self.max_sessions = int(p.get("max_sessions", 2))
@@ -97,10 +99,64 @@ class WeVisOneBatchModel(BaseModel):
                                                {"type": "text", "text": prof["prompt"]}]}] for im in imgs]
         with self.lock:
             outs = self.llm.chat(convs, self.sp, use_tqdm=False)
-        res = []
+        per_img = []
         for im, o in zip(imgs, outs):
             w, h = im.size
             boxes, _ = postprocess(parse_boxes(o.outputs[0].text, w, h), prof, w, h)
+            per_img.append(boxes)
+
+        c_cfg = prof.get("classify")
+        if c_cfg:
+            src = c_cfg["source_class"]
+            pads = [float(x) for x in c_cfg["pads"]] if c_cfg.get("pads") else [float(c_cfg.get("pad", 0.12))]
+            prompts = list(c_cfg["prompts"]) if c_cfg.get("prompts") else [c_cfg["prompt"]]
+            jobs, c_convs = [], []
+            for ii, (im, boxes) in enumerate(zip(imgs, per_img)):
+                w, h = im.size
+                for bi, (lab, (x1, y1, x2, y2)) in enumerate(boxes):
+                    if lab != src:
+                        continue
+                    bw, bh = x2 - x1, y2 - y1
+                    for pad in pads:
+                        cx1 = max(0, int(x1 - bw * pad))
+                        cy1 = max(0, int(y1 - bh * pad))
+                        cx2 = min(w, int(x2 + bw * pad))
+                        cy2 = min(h, int(y2 + bh * pad))
+                        crop = im.crop((cx1, cy1, max(cx1 + 1, cx2), max(cy1 + 1, cy2)))
+                        for prompt in prompts:
+                            jobs.append((ii, bi))
+                            c_convs.append([
+                                {"role": "system", "content": SYSTEM_PROMPT},
+                                {"role": "user", "content": [{"type": "image_pil", "image_pil": crop},
+                                                             {"type": "text", "text": prompt}]},
+                            ])
+            if c_convs:
+                c_outs = []
+                with self.lock:
+                    for off in range(0, len(c_convs), self.chunk):
+                        c_outs.extend(self.llm.chat(c_convs[off:off + self.chunk], self.sp_cls, use_tqdm=False))
+                votes = {}
+                for (ii, bi), co in zip(jobs, c_outs):
+                    votes.setdefault((ii, bi), []).append(parse_classify(co.outputs[0].text, c_cfg))
+                def _vote(vs, default):
+                    mc = Counter(vs).most_common(2)
+                    if len(mc) > 1 and mc[0][1] == mc[1][1]:
+                        return default
+                    return mc[0][0]
+                updates = {k: _vote(vs, c_cfg.get("default")) for k, vs in votes.items()}
+                for ii, boxes in enumerate(per_img):
+                    new_boxes = []
+                    for bi, (lab, b) in enumerate(boxes):
+                        if (ii, bi) in updates:
+                            nlab = updates[(ii, bi)]
+                            if nlab is not None:
+                                new_boxes.append((nlab, b))
+                        else:
+                            new_boxes.append((lab, b))
+                    per_img[ii] = new_boxes
+
+        res = []
+        for boxes in per_img:
             res.append([Shape(label=lab, shape_type="rectangle",
                               points=[[x1, y1], [x2, y1], [x2, y2], [x1, y2]]).model_dump()
                         for lab, (x1, y1, x2, y2) in boxes])
@@ -156,6 +212,9 @@ class WeVisOneBatchModel(BaseModel):
             # the client computes progress from current_frame; one event per chunk is enough
             yield {"type": "progress", "current_frame": idx[-1] + off, "total_frames": n,
                    "progress": (idx[-1] + 1 - lo) / max(1, hi - lo)}
+        win = int(prof.get("temporal_smooth", 0) or 0)
+        if win > 1:
+            smooth_sequence(results, win)
         dt = time.time() - t
         logger.info(f"session {session_id} [{pid}]: {hi - lo} images {dt:.1f} s ({dt / max(1, hi - lo):.3f} s/img)")
         yield {"type": "completed", "results": results}
